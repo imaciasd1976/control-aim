@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Control AIM</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{color-scheme:light dark;--bg:#f6f7f4;--cd:#fff;--tx:#1d2a1f;--mu:#667a69;--ac:#7b2d8e;--bd:#dde1d8;--ok:#1b7f4b;--wa:#b45309;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root{--bg:#141a15;--cd:#1e261f;--tx:#e8eee9;--mu:#9aa89c;--ac:#c58ad6;--bd:#2f3a31;--ok:#5fd196;--wa:#f0b35a}}
@@ -58,10 +58,10 @@ function login(){$("#app").innerHTML=`<div class="card" id="lg"><h1>Control AIM<
 $("#f").onsubmit=async e=>{e.preventDefault();const d=new FormData(e.target);
 if(API_URL){$("#er").textContent="Verificando...";try{const r=await api({action:"login",u:d.get("u"),c:d.get("c")});if(!r.ok){$("#er").textContent="Usuario o clave incorrectos";return}S=r.data;TK=r.token;U=S.usr.find(x=>x.u===d.get("u"));tab=adm()?"Estado actual":"Ventas";render()}catch(x){$("#er").textContent="No hay conexion con la base de datos"}return}
 const u=S.usr.find(x=>x.u===d.get("u")&&x.c===d.get("c"));if(!u){$("#er").textContent="Usuario o clave incorrectos";return}U=u;tab=adm()?"Estado actual":"Ventas";render()}}
-function render(){const tabs=adm()?["Estado actual","Reporte por fecha","Arqueo","Ventas","Pedidos","Compras","Proveedores","Insumos","Merma","Costos","Clientes","Productos","Usuarios"]:["Ventas","Pedidos","Clientes","Costos"];
+function render(){const tabs=adm()?["Estado actual","Reporte por fecha","Reporte ventas","Arqueo","Ventas","Pedidos","Compras","Proveedores","Insumos","Merma","Costos","Clientes","Productos","Usuarios"]:["Ventas","Pedidos","Clientes","Reporte ventas","Costos"];
 $("#app").innerHTML=`<header><h1>Control AIM</h1><span class="mu">${esc(U.u)} (${U.r}) <button class="s" id="rf" onclick="refresh()">Actualizar</button> <button class="s" onclick="myPw()">Mi clave</button> <button class="s" id="out">Salir</button></span></header><nav>${tabs.map(t=>`<button class="${t===tab?"on":""}" data-t="${t}">${t}</button>`).join("")}</nav><main id="m"></main>`;
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;PRE=null;render()});$("#out").onclick=()=>{U=null;login()};$("#m").addEventListener("change",e=>{const t=e.target;if(t.dataset.r){R[t.dataset.r][t.dataset.f]=t.value;render()}});
-({"Estado actual":vEst,"Reporte por fecha":vRep,Ventas:vVen,Pedidos:vPed,Compras:vCom,Proveedores:vPrv,Insumos:vIns,Merma:vMer,Arqueo:vArq,Costos:vCos,Clientes:vCli,Productos:vPro,Usuarios:vUsu})[tab]()}
+({"Estado actual":vEst,"Reporte por fecha":vRep,"Reporte ventas":vRv,Ventas:vVen,Pedidos:vPed,Compras:vCom,Proveedores:vPrv,Insumos:vIns,Merma:vMer,Arqueo:vArq,Costos:vCos,Clientes:vCli,Productos:vPro,Usuarios:vUsu})[tab]()}
 function bindForm(fn){$("#f").onsubmit=e=>{e.preventDefault();if(fn(Object.fromEntries(new FormData(e.target)))===false)return;save();render()}}
 window.del=(k,id)=>{if(k==="ins"&&(cins().some(c=>c.ins===id)||S.cost.some(c=>c.ins===id))){alert("Este insumo tiene movimientos; no se puede eliminar.");return}if(k==="cins"){const x=cins().find(y=>y.id===id);if(iDis(x.ins)-x.q<0){alert("No se puede eliminar: ese stock ya fue usado en costos de lotes.");return}}if(k==="provs"){const p=S.provs.find(x=>x.id===id);if(S.comp.some(c=>c.prov===p.n)){alert("Este proveedor tiene compras registradas; no se puede eliminar.");return}}if(k==="prod"){const p=S.prod.find(x=>x.id===id);if(S.comp.some(c=>c.p===p.n)||S.vent.some(v=>v.p===p.n)){alert("Este producto tiene compras o ventas registradas; no se puede eliminar.");return}}if(k==="comp"&&sold(id)>0){alert("Esta compra ya tiene ventas asociadas. Elimina primero esas ventas.");return}if(confirm("Eliminar registro?")){S[k]=S[k].filter(x=>x.id!==id);save();render()}};
 const dl=(k,id)=>adm()?`<button class="s" onclick="del('${k}','${id}')">&times;</button>`:"";
@@ -83,6 +83,33 @@ const H=["","Compras","Ventas","Costo vendido","Utilidad","Margen","Merma $","Co
 $("#m").innerHTML=`<div class="card"><h2>Reporte por fecha</h2><form onsubmit="return false"><label>Desde<input type="date" id="d" value="${RD.d}"></label><label>Hasta<input type="date" id="h" value="${RD.h}"></label></form><p class="mu">Costo y utilidad = valores reales guardados en cada venta (costo de la compra de la que salio el producto).</p></div>
 <div class="card"><h2>Por tipo de producto</h2>${tbl(["Producto",...H.slice(1)],[...pr.map(row),row(t).map(x=>"<b>"+x+"</b>")])}</div><div class="card"><h2>Por mes</h2>${tbl(["Mes",...H.slice(1)],mo.map(row))}</div>`;
 $("#d").onchange=e=>{RD.d=e.target.value;vRep()};$("#h").onchange=e=>{RD.h=e.target.value;vRep()}}
+let RVP="Todos",RVE="Todos";
+const rvList=()=>S.vent.filter(v=>inr("rv",v)&&(RVP==="Todos"||v.p===RVP)&&(RVE==="Todos"||v.est===RVE)).sort((a,b)=>a.f.localeCompare(b.f));
+const lotTx=v=>v.lotes.map(l=>{const c=S.comp.find(x=>x.id===l.id);return c?c.f+" "+(c.vari||c.p):""}).join(", ");
+const rvHead=()=>["Fecha","Cliente","Producto","Cantidad","Unidad","Precio unit.","Total","Forma de pago","Estatus","Cobrado","Saldo",...(adm()?["Costo","Utilidad","Lote(s)"]:[])];
+const rvRows=L=>L.map(v=>{const t=v.q*v.pu,s=saldoV(v);return[v.f,v.nom+" "+v.ape,v.p,v.q,unit(v.p),v.pu,N(t),v.pago,v.est,N(t-s),s,...(adm()?[N(v.cos),N(v.mg),lotTx(v)]:[])]});
+const MI=()=>adm()?[5,6,9,10,11,12]:[5,6,9,10];
+const rvTot=L=>({t:sum(L,v=>v.q*v.pu),c:sum(L,v=>v.q*v.pu-saldoV(v)),s:sum(L,v=>saldoV(v)),k:sum(L,v=>v.cos),u:sum(L,v=>v.mg)});
+const rvFoot=T=>{const f=Array(rvHead().length).fill("");f[0]="TOTAL";f[6]=N(T.t);f[9]=N(T.c);f[10]=N(T.s);if(adm()){f[11]=N(T.k);f[12]=N(T.u)}return f};
+const rvSum=L=>{const g=kf=>{const o={};L.forEach(v=>{const k=kf(v),r=o[k]||(o[k]={k,n:0,q:0,t:0,u:0,p:v.p});r.n++;r.q+=v.q;r.t+=v.q*v.pu;r.u+=v.mg});return Object.values(o).sort((a,b)=>a.k.localeCompare(b.k))};return{pr:g(v=>v.p),pg:g(v=>v.pago)}};
+const rvPer=()=>"Periodo: "+(R.rv.d||"inicio")+" a "+(R.rv.h||today())+"   Producto: "+RVP+"   Estatus: "+RVE;
+function vRv(){const L=rvList(),T=rvTot(L),Z=rvSum(L),ad=adm();
+$("#m").innerHTML=`<div class="card"><h2>Reporte detallado de ventas</h2><form onsubmit="return false">${rf("rv")}<label>Producto<select id="rvp">${["Todos",...pOpts()].map(x=>`<option ${x===RVP?"selected":""}>${esc(x)}</option>`).join("")}</select></label><label>Estatus<select id="rve">${["Todos","Pagado","Pendiente"].map(x=>`<option ${x===RVE?"selected":""}>${x}</option>`).join("")}</select></label></form><p><button class="s" onclick="pdfV()">Exportar a PDF</button> <button class="s" onclick="xlsV()">Exportar a Excel</button></p></div>
+<div class="card">${tbl(rvHead(),rvRows(L).slice(0,200).map(r=>r.map((x,i)=>MI().includes(i)?$$(x):esc(x))))}${L.length>200?`<p class="mu">Mostrando 200 de ${L.length} ventas; el PDF y el Excel incluyen todas.</p>`:""}<p><b>${L.length} ventas &middot; Total: ${$$(T.t)} &middot; Cobrado: ${$$(T.c)} &middot; Saldo: ${$$(T.s)}${ad?` &middot; Costo: ${$$(T.k)} &middot; Utilidad: ${$$(T.u)}`:""}</b></p></div>
+<div class="card"><h2>Resumen</h2>${tbl(["Producto","N ventas","Cantidad","Total",...(ad?["Utilidad"]:[])],Z.pr.map(r=>[esc(r.k),r.n,N(r.q)+" "+unit(r.k),$$(r.t),...(ad?[$$(r.u)]:[])]))}<div style="height:12px"></div>${tbl(["Forma de pago","N ventas","Total"],Z.pg.map(r=>[esc(r.k),r.n,$$(r.t)]))}</div>`;
+$("#rvp").onchange=e=>{RVP=e.target.value;vRv()};$("#rve").onchange=e=>{RVE=e.target.value;vRv()}}
+window.pdfV=()=>{if(!window.jspdf){alert("No se pudo cargar el generador de PDF (revisa tu conexion).");return}
+const L=rvList(),T=rvTot(L),Z=rvSum(L),ad=adm(),d=new window.jspdf.jsPDF({orientation:"landscape"}),hf={fillColor:[123,45,142]};
+d.setFontSize(14);d.text("Control AIM - Reporte detallado de ventas",14,14);d.setFontSize(10);d.text(rvPer(),14,21);
+d.autoTable({startY:26,head:[rvHead()],body:rvRows(L).map(r=>r.map((x,i)=>MI().includes(i)?$$(x):x)),foot:[rvFoot(T).map((x,i)=>MI().includes(i)&&x!==""?$$(x):x)],styles:{fontSize:7},headStyles:hf,footStyles:{fillColor:[230,224,240],textColor:0}});
+d.autoTable({startY:d.lastAutoTable.finalY+8,head:[["Producto","N ventas","Cantidad","Total",...(ad?["Utilidad"]:[])]],body:Z.pr.map(r=>[r.k,r.n,N(r.q)+" "+unit(r.k),$$(r.t),...(ad?[$$(r.u)]:[])]),headStyles:hf,tableWidth:140});
+d.autoTable({startY:d.lastAutoTable.finalY+6,head:[["Forma de pago","N ventas","Total"]],body:Z.pg.map(r=>[r.k,r.n,$$(r.t)]),headStyles:hf,tableWidth:100});
+d.save("ventas_"+today()+".pdf")};
+window.xlsV=()=>{if(!window.XLSX){alert("No se pudo cargar el generador de Excel (revisa tu conexion).");return}
+const L=rvList(),T=rvTot(L),Z=rvSum(L),ad=adm(),ws=XLSX.utils.aoa_to_sheet([["Control AIM - Reporte detallado de ventas"],[rvPer()],[],rvHead(),...rvRows(L),rvFoot(T)]);
+ws["!cols"]=rvHead().map((h,i)=>({wch:i===1?24:i===13?32:14}));
+const rs=[["Producto","N ventas","Cantidad","Total",...(ad?["Utilidad"]:[])],...Z.pr.map(r=>[r.k,r.n,N(r.q),N(r.t),...(ad?[N(r.u)]:[])]),[],["Forma de pago","N ventas","","Total"],...Z.pg.map(r=>[r.k,r.n,"",N(r.t)])];
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Ventas");XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rs),"Resumen");XLSX.writeFile(wb,"ventas_"+today()+".xlsx")};
 const fsel=(n,l,o,v)=>`<label>${l}<select name="${n}">${o.map(x=>`<option ${x===v?"selected":""}>${esc(x)}</option>`).join("")}</select></label>`;
 window.editVe=id=>{const v=S.vent.find(x=>x.id===id),pg=["Efectivo","Transferencia","Credito (CxC)"],cr=s=>s.startsWith("Credito");
 ask("Editar venta",[`<label>Fecha<input name="f" type="date" value="${v.f}" required></label>`,`<label>Nombre<input name="nom" value="${esc(v.nom)}" required></label>`,`<label>Apellido<input name="ape" value="${esc(v.ape)}" required></label>`,fsel("p","Producto",pOpts(),v.p),`<label>Cantidad<input name="q" type="number" step="any" min="0.001" value="${v.q}" required></label>`,`<label>Precio unitario<input name="pu" type="number" step="any" min="0" value="${v.pu}" required></label>`,fsel("pago","Forma de pago",pg,v.pago)],o=>{
@@ -162,7 +189,7 @@ $("#m").innerHTML=`<div class="card"><h2>Clientes por producto y estatus</h2><fo
 $("#fp").onchange=e=>{FP=e.target.value;vCli()};$("#fc").onchange=e=>{const v=e.target.value.trim();FC=v.toLowerCase()==="todos"?"":v;vCli()};$("#fe").onchange=e=>{FE=e.target.value;vCli()}}
 let CL="";
 let FC="",VN=30;
-let R={prv:{d:"",h:""},cli:{d:"",h:""},pro:{d:"",h:""}};
+let R={prv:{d:"",h:""},cli:{d:"",h:""},pro:{d:"",h:""},rv:{d:"",h:""}};
 const rf=k=>`<label>Desde<input type="date" data-r="${k}" data-f="d" value="${R[k].d}"></label><label>Hasta<input type="date" data-r="${k}" data-f="h" value="${R[k].h}"></label>`,inr=(k,x)=>(!R[k].d||x.f>=R[k].d)&&(!R[k].h||x.f<=R[k].h);
 const GV=(L,kf)=>{const g={};L.forEach(v=>{const k=kf(v),r=g[k]||(g[k]={k,v,n:0,q:0,t:0,c:0,u:0});r.n++;r.q+=v.q;r.t+=v.q*v.pu;r.c+=v.q*v.pu-saldoV(v);r.u+=v.mg});return Object.values(g).sort((a,b)=>a.k.localeCompare(b.k))};
 const tv=r=>[r.n,r.q+" "+unit(r.v.p),$$(r.t),$$(r.c),`<b class="${r.t-r.c>0.005?"neg":""}">${$$(r.t-r.c)}</b>`,...(adm()?[`<span class="${cls(r.u)}">${$$(r.u)}</span>`]:[])],HV=()=>["N ventas","Cantidad","Total","Cobrado","Saldo",...(adm()?["Utilidad"]:[])];
